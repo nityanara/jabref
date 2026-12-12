@@ -11,15 +11,18 @@ import com.sun.star.container.XNameContainer;
 import com.sun.star.style.XStyle;
 import com.sun.star.style.XStyleFamiliesSupplier;
 import com.sun.star.text.XTextDocument;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+@NullMarked
 class UnoStyleTest {
 
     private XTextDocument doc;
@@ -56,33 +59,35 @@ class UnoStyleTest {
         when(paragraphStyles.getByName("Hanging indent")).thenReturn(hangingIndent);
 
         Optional<XStyle> result = UnoStyle.getParagraphStyle(doc, "Hanging indent");
-        assertTrue(result.isPresent());
-        assertEquals("Hanging indent", result.get().getName());
+        assertEquals(Optional.of("Hanging indent"), result.map(XStyle::getName));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+                "Hanging Indent, Hanging indent",
+                "Body Text, Text body",
+                "Default Paragraph Style, Standard"
+    })
+    void getParagraphStyleResolvesDisplayNameToInternalName(String displayName, String internalName) throws Exception {
+        XStyle targetStyle = createMockStyle(internalName, displayName);
+        when(paragraphStyles.getByName(displayName)).thenThrow(new NoSuchElementException());
+        when(paragraphStyles.getElementNames()).thenReturn(new String[] {"Other", internalName});
+        when(paragraphStyles.getByName("Other")).thenThrow(new NoSuchElementException());
+        when(paragraphStyles.getByName(internalName)).thenReturn(targetStyle);
+
+        Optional<XStyle> result = UnoStyle.getParagraphStyle(doc, displayName);
+        assertEquals(Optional.of(internalName), result.map(XStyle::getName));
     }
 
     @Test
-    void getParagraphStyleResolvesDisplayNameToInternalName() throws Exception {
-        XStyle hangingIndent = createMockStyle("Hanging indent", "Hanging Indent");
-        when(paragraphStyles.getByName("Hanging Indent")).thenThrow(new NoSuchElementException());
-        when(paragraphStyles.getElementNames()).thenReturn(new String[] {"Standard", "Hanging indent"});
-        when(paragraphStyles.getByName("Standard")).thenThrow(new NoSuchElementException());
-        when(paragraphStyles.getByName("Hanging indent")).thenReturn(hangingIndent);
-
-        Optional<XStyle> result = UnoStyle.getParagraphStyle(doc, "Hanging Indent");
-        assertTrue(result.isPresent());
-        assertEquals("Hanging indent", result.get().getName());
-    }
-
-    @Test
-    void getParagraphStyleResolvesCaseInsensitive() throws Exception {
+    void getParagraphStyleDoesNotMatchCaseMismatch() throws Exception {
         XStyle hangingIndent = createMockStyle("Hanging indent", "Hanging Indent");
         when(paragraphStyles.getByName("hanging indent")).thenThrow(new NoSuchElementException());
         when(paragraphStyles.getElementNames()).thenReturn(new String[] {"Hanging indent"});
         when(paragraphStyles.getByName("Hanging indent")).thenReturn(hangingIndent);
 
         Optional<XStyle> result = UnoStyle.getParagraphStyle(doc, "hanging indent");
-        assertTrue(result.isPresent());
-        assertEquals("Hanging indent", result.get().getName());
+        assertEquals(Optional.empty(), result);
     }
 
     @Test
@@ -93,8 +98,7 @@ class UnoStyleTest {
         when(paragraphStyles.getByName("Hanging indent")).thenReturn(hangingIndent);
 
         Optional<XStyle> result = UnoStyle.getParagraphStyle(doc, "Hängender Einzug");
-        assertTrue(result.isPresent());
-        assertEquals("Hanging indent", result.get().getName());
+        assertEquals(Optional.of("Hanging indent"), result.map(XStyle::getName));
     }
 
     @Test
@@ -104,6 +108,6 @@ class UnoStyleTest {
         when(paragraphStyles.getByName("Standard")).thenThrow(new NoSuchElementException());
 
         Optional<XStyle> result = UnoStyle.getParagraphStyle(doc, "Unknown Style");
-        assertTrue(result.isEmpty());
+        assertEquals(Optional.empty(), result);
     }
 }

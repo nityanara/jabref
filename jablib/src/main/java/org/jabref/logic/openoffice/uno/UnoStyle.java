@@ -45,9 +45,8 @@ public class UnoStyle {
             Object style = xFamily.getByName(styleName);
             return UnoInterfaces.query(XStyle.class, style);
         } catch (NoSuchElementException _) {
-            // 2. Fallback: match by UI DisplayName or case-insensitively
+            // 2. Fallback: exact match by UI DisplayName
             String[] elementNames = xFamily.getElementNames();
-            Optional<XStyle> caseInsensitiveMatch = Optional.empty();
             for (String elementName : elementNames) {
                 try {
                     Object styleObj = xFamily.getByName(elementName);
@@ -57,23 +56,14 @@ public class UnoStyle {
                     }
 
                     Optional<String> displayName = getDisplayName(styleObj);
-
-                    // Exact match on UI DisplayName (e.g. "Hanging Indent", "Hängender Einzug")
                     if (displayName.filter(styleName::equals).isPresent()) {
                         return candidateStyle;
-                    }
-
-                    // Fallback case-insensitive match (e.g. "hanging indent")
-                    if (caseInsensitiveMatch.isEmpty()
-                            && (styleName.equalsIgnoreCase(elementName)
-                            || displayName.filter(styleName::equalsIgnoreCase).isPresent())) {
-                        caseInsensitiveMatch = candidateStyle;
                     }
                 } catch (NoSuchElementException _) {
                     // Ignore and continue search
                 }
             }
-            return caseInsensitiveMatch;
+            return Optional.empty();
         }
     }
 
